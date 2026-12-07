@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
+### Added
+- Under the row above the prompt, each usage-limit window with its fill and when it resets, as rogue-context-bar shows it: `límite 5 h 12 % (reinicia 18:00)`, with the weekday in front when it resets another day (`(reinicia vie 20:00)`). It follows the limits as they move, and `/sharingan` lists them too.
+- rogue-context-bar's warning colours: each limit turns yellow from 70 % and red from 90 %, the context % yellow from 45 % and red from 60 %. The thresholds and the reset format come from `shared/usage-alerts.ts`.
+
 ## [1.0.0] - 2026-11-22
 
 First stable release. No changes since 0.1.1.

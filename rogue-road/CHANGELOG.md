@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
+### Changed
+- The usage limits under the row show the weekday when they reset on another day (`límite 7 días 41 % (reinicia vie 20:00)`), in each of the mod's languages, as rogue-context-bar does.
+- rogue-context-bar's warning colours: each limit turns yellow from 70 % and red from 90 %, the context % on the first line yellow from 45 % and red from 60 %. The thresholds and the reset format come from `shared/usage-alerts.ts`.
+
 ## [1.0.1] - 2026-11-22
 
 ### Fixed

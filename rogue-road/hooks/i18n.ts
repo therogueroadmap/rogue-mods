@@ -73,6 +73,8 @@ export type Texts = {
     limit: (name: string, percent: number, reset: string) => string
     resets: (clock: string) => string
     limitNames: Record<string, string>
+    /** Weekday abbreviations, Sunday first, for a limit that resets on another day. */
+    days: readonly string[]
     autocompact: (tokens: string) => string
     cost: (usd: string) => string
   }
@@ -182,6 +184,7 @@ const es: Texts = {
     limit: (name, p, reset) => `límite ${name} ${p} %${reset}`,
     resets: c => ` (reinicia ${c})`,
     limitNames: { five_hour: '5 h', seven_day: '7 días', spend_limit: 'gasto' },
+    days: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
     autocompact: n => `autocompacta a ${n}`,
     cost: usd => `≈ US$ ${usd} (estimado)`,
   },
@@ -319,6 +322,7 @@ const en: Texts = {
     limit: (name, p, reset) => `${name} limit ${p} %${reset}`,
     resets: c => ` (resets ${c})`,
     limitNames: { five_hour: '5 h', seven_day: '7-day', spend_limit: 'spend' },
+    days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     autocompact: n => `autocompacts at ${n}`,
     cost: usd => `≈ US$ ${usd} (estimate)`,
   },
@@ -456,6 +460,7 @@ const fr: Texts = {
     limit: (name, p, reset) => `limite ${name} ${p} %${reset}`,
     resets: c => ` (réinitialisée à ${c})`,
     limitNames: { five_hour: '5 h', seven_day: '7 jours', spend_limit: 'dépenses' },
+    days: ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'],
     autocompact: n => `compactage auto à ${n}`,
     cost: usd => `≈ ${usd} $ US (estimation)`,
   },

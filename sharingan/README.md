@@ -17,10 +17,10 @@ What it adds:
 
 - An animated backdrop with the eye of the current stage (desktop and mobile apps).
 - Ink (dark) and washi paper (light) palettes whose red accent grows with each stage.
-- A row above the prompt and a status line entry with the stage and context %, and a `解 Kai` button in Genjutsu.
+- A row above the prompt and a status line entry with the stage and context %, and a `解 Kai` button in Genjutsu. Under the row, as in rogue-context-bar, each usage limit with when it resets (`límite 5 h 12 % (reinicia 18:00) · límite 7 días 41 % (reinicia vie 20:00)`); a limit turns yellow from 70 % and red from 90 %, and the context % yellow from 45 % and red from 60 %.
 - A toast when the stage changes, `/sharingan` with the details and `/kai` to compact.
 
-Version 1.0.0.
+Version 1.1.0.
 
 ### Install
 
@@ -43,13 +43,13 @@ Version 1.0.0.
 
 ### Status
 
-Stable (1.0.0).
+Stable (1.1.0).
 
 ## Español
 
 Tema para la interfaz de Claude inspirado en el Sharingan. El ojo está atado a la ventana de contexto: cuanto más contexto se usa, más tomoe gana, hasta que pasado el 80 % el Mangekyō marca el contexto degradado como un genjutsu y cada respuesta lleva un borde rojo. **Kai (解)** compacta la conversación, rompe la ilusión y devuelve el ojo a un tomoe.
 
-Agrega un fondo animado con el ojo de la etapa, modo oscuro (tinta) y claro (papel washi), una banda sobre el prompt con el botón `解 Kai` en Genjutsu, una entrada en la línea de estado, avisos al cambiar de etapa y los comandos `/sharingan` y `/kai`. La instalación, los ajustes y los requisitos están en la sección en inglés.
+Agrega un fondo animado con el ojo de la etapa, modo oscuro (tinta) y claro (papel washi), una banda sobre el prompt con el botón `解 Kai` en Genjutsu y los límites de uso con su reinicio (en amarillo desde el 70 % y en rojo desde el 90 %), una entrada en la línea de estado, avisos al cambiar de etapa y los comandos `/sharingan` y `/kai`. La instalación, los ajustes y los requisitos están en la sección en inglés.
 
 ## License
 
