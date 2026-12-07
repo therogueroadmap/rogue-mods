@@ -566,3 +566,50 @@ test('en la terminal sola, el "no pintado" no llena la conversación: va una vez
   expect(painted[0]?.to).toBe('debug')
   expect(painted[0]?.text.startsWith('rogue-road:')).toBe(false)
 })
+
+test('la banda tiñe los límites y el % del contexto, con el día del reinicio, como rogue-context-bar', async ($, on) => {
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+  const later = new Date(today)
+  later.setDate(later.getDate() + 3)
+  later.setHours(20, 0, 0, 0)
+  const day = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][later.getDay()]
+  on('command.register', (_, e) => ({ value: { command: (e as { name: string }).name } }))
+  on('session.usage', () => ({
+    value: {
+      startedAt: 0,
+      context: { tokens: 130000, window: 200000, percent: 65 },
+      rateLimits: [
+        { kind: 'five_hour', percentUsed: 10, resetsAt: today.toISOString() },
+        { kind: 'seven_day', percentUsed: 75, resetsAt: later.toISOString() },
+        { kind: 'spend_limit', percentUsed: 95 },
+      ],
+    } as never,
+  }))
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 't' } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  type El = { type?: string; props?: { color?: string }; children?: (El | string)[] }
+  const leaves = (el: El | string, out: { text: string; color?: string }[] = []) => {
+    if (typeof el === 'string') return out
+    const kids = el.children ?? []
+    if (el.type === 'Text' && kids.length > 0 && kids.every(k => typeof k === 'string')) {
+      out.push({ text: kids.join(''), color: el.props?.color })
+    } else {
+      kids.forEach(k => leaves(k, out))
+    }
+    return out
+  }
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'rogue-road', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+  const all = leaves((await ui.drawn()) as unknown as El)
+  const colorOf = (text: string) => all.find(l => l.text === text) ?? 'no está'
+  expect(colorOf('límite 5 h 10 % (reinicia 12:00)')).toEqual({ text: 'límite 5 h 10 % (reinicia 12:00)', color: undefined })
+  expect(colorOf(`límite 7 días 75 % (reinicia ${day} 20:00)`)).toEqual({ text: `límite 7 días 75 % (reinicia ${day} 20:00)`, color: 'warning' })
+  expect(colorOf('límite gasto 95 %')).toEqual({ text: 'límite gasto 95 %', color: 'error' })
+  // 65 % de contexto: rojo (desde el 60 %).
+  expect(colorOf('65 %')).toEqual({ text: '65 %', color: 'error' })
+  await ui.unmount()
+})

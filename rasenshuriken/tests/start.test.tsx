@@ -49,3 +49,55 @@ test('el modo claro fija el esquema claro y pinta un cielo de día', { options: 
   expect(svg?.props?.source?.includes('prefers-color-scheme')).toBe(false)
   await ui.unmount()
 })
+
+test('la banda muestra cada límite con su reinicio y su color, como rogue-context-bar', async ($, on) => {
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+  const later = new Date(today)
+  later.setDate(later.getDate() + 3)
+  later.setHours(20, 0, 0, 0)
+  const day = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][later.getDay()]
+  on('command.register', (_, e) => ({ value: { command: (e as { name: string }).name } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 100000, window: 200000, percent: 50 }, rateLimits: [{ kind: 'five_hour', percentUsed: 10, resetsAt: today.toISOString() }] } }))
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 't' } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+
+  type El = { type?: string; props?: { color?: string }; children?: (El | string)[] }
+  const mount = () => $.ui.mount({ plugin: 'rasenshuriken', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false } } as never)
+  // Las hojas de texto de la banda, cada una con su color.
+  const leaves = (el: El | string, out: { text: string; color?: string }[] = []) => {
+    if (typeof el === 'string') return out
+    const kids = el.children ?? []
+    if (el.type === 'Text' && kids.length > 0 && kids.every(k => typeof k === 'string')) {
+      out.push({ text: kids.join(''), color: el.props?.color })
+    } else {
+      kids.forEach(k => leaves(k, out))
+    }
+    return out
+  }
+  const leaf = async (ui: Awaited<ReturnType<typeof mount>>, text: string) =>
+    leaves((await ui.drawn()) as unknown as El).find(l => l.text === text)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  let ui = await mount()
+  expect(await leaf(ui, 'límite 5 h 10 % (reinicia 12:00)')).toEqual({ text: 'límite 5 h 10 % (reinicia 12:00)', color: undefined })
+  // 50 % de contexto: amarillo (desde el 45 %).
+  expect((await leaf(ui, '50 %'))?.color).toBe('warning')
+  await ui.unmount()
+
+  await $.session.measure({
+    context: { tokens: 100000, window: 200000, percent: 50 },
+    rateLimits: [
+      { kind: 'five_hour', percentUsed: 75, resetsAt: today.toISOString() },
+      { kind: 'seven_day', percentUsed: 95, resetsAt: later.toISOString() },
+    ],
+    changed: ['rateLimits'],
+  } as never)
+  ui = await mount()
+  expect((await leaf(ui, 'límite 5 h 75 % (reinicia 12:00)'))?.color).toBe('warning')
+  expect((await leaf(ui, `límite 7 días 95 % (reinicia ${day} 20:00)`))?.color).toBe('error')
+  await ui.unmount()
+})

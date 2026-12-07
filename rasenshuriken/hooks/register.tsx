@@ -1,8 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
-import type { Chakra } from '../types'
+import type { Chakra, Limit } from '../types'
 import { makeColors } from './make-colors.js'
+import { CONTEXT_ALERT, LIMIT_ALERT, alertOf, resetClock } from './usage-alerts'
+import type { Alert } from './usage-alerts'
 
 // ─── Las cinco etapas ────────────────────────────────────────────────
 // Cada 20 % de contexto usado, el jutsu pierde una capa.
@@ -299,10 +301,35 @@ const meter = (power: number): string => {
   return '▰'.repeat(full) + '▱'.repeat(5 - full)
 }
 
+// ─── Límites de uso ──────────────────────────────────────────────────
+
+const LIMIT_NAMES: Record<string, string> = { five_hour: '5 h', seven_day: '7 días', spend_limit: 'gasto' }
+const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'] as const
+
+const limitsOf = (rateLimits: readonly { kind: string; percentUsed: number; resetsAt?: string | null }[]): Limit[] =>
+  rateLimits.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt ?? null }))
+
+/**
+ * Cada límite como rogue-context-bar: `límite 5 h 12 % (reinicia 04:10)`, con el
+ * día delante si reinicia otro día (`(reinicia vie 20:00)`), y su color de
+ * alerta: amarillo desde el 70 %, rojo desde el 90 %.
+ */
+export function limitParts(list: readonly Limit[], now = new Date()): { text: string; alert: Alert }[] {
+  return list.map(l => {
+    const clock = resetClock(l.resetsAt, DAYS, now)
+
+    return {
+      text: `límite ${LIMIT_NAMES[l.kind] ?? l.kind} ${l.percentUsed} %${clock === null ? '' : ` (reinicia ${clock})`}`,
+      alert: alertOf(l.percentUsed, LIMIT_ALERT),
+    }
+  })
+}
+
 // ─── Estado ──────────────────────────────────────────────────────────
 
 const chakra = atom({ plugin: 'rasenshuriken', key: 'chakra' } as const, { stage: 0, percent: null } as Chakra)
 const isBandHidden = atom({ plugin: 'rasenshuriken', key: 'isBandHidden' } as const, false)
+const limits = atom({ plugin: 'rasenshuriken', key: 'limits' } as const, [] as Limit[])
 
 export const register: Register = (on, options) => {
   const mode = modeOf(options.modo)
@@ -318,16 +345,20 @@ export const register: Register = (on, options) => {
       description: 'Muestra la etapa del Rasenshuriken según el uso de contexto',
     })
 
-    const { context } = await $.session.usage()
+    const { context, rateLimits } = await $.session.usage()
     const percent = context.percent ?? null
     const stage = stageOf(percent)
     await update($, chakra, () => ({ stage, percent }))
+    await update($, limits, () => limitsOf(rateLimits))
     await applyStage($, stage, mode)
 
     return next(e)
   })
 
   on('session.measure', async ($, e, next) => {
+    if (e.changed.includes('rateLimits')) {
+      await update($, limits, () => limitsOf(e.rateLimits))
+    }
     if (e.changed.includes('context')) {
       const percent = e.context.percent ?? null
       const stage = stageOf(percent)
@@ -367,25 +398,49 @@ export const register: Register = (on, options) => {
     const { stage, percent } = await read($, chakra)
     const s = stageAt(stage)
     const { Box, Button, Text } = $.ui.resolve(e)
+    // Como rogue-context-bar: el % del contexto en amarillo desde el 45 % y en
+    // rojo desde el 60 %; debajo, los límites con su reinicio y su color.
+    const contextAlert = percent === null ? undefined : alertOf(percent, CONTEXT_ALERT)
+    const parts = limitParts(await read($, limits))
 
     return (
-      <Box flexDirection="row" gap={1}>
-        <Text color={lightAt(stage).band}>
-          螺旋 {s.name}
-        </Text>
-        <Text dimColor>
-          · contexto {percent === null ? '—' : `${percent} %`} · poder {meter(s.power)} {s.power} %
-        </Text>
-        <Button key="ocultar" label="Ocultar" onPress={() => update($, isBandHidden, () => true)} />
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1}>
+          <Text color={lightAt(stage).band}>
+            螺旋 {s.name}
+          </Text>
+          <Text>
+            <Text dimColor>· contexto </Text>
+            <Text key="context-percent" color={contextAlert} dimColor={contextAlert === undefined}>
+              {percent === null ? '—' : `${percent} %`}
+            </Text>
+            <Text dimColor> · poder {meter(s.power)} {s.power} %</Text>
+          </Text>
+          <Button key="ocultar" label="Ocultar" onPress={() => update($, isBandHidden, () => true)} />
+        </Box>
+        {parts.length > 0 && (
+          <Text wrap="wrap">
+            {parts.map((part, i) => (
+              <Text key={`limite-${i}`}>
+                {i > 0 && <Text dimColor> · </Text>}
+                <Text color={part.alert} dimColor={part.alert === undefined}>
+                  {part.text}
+                </Text>
+              </Text>
+            ))}
+          </Text>
+        )}
       </Box>
     )
   })
 
   on('command.run', { command: 'chakra' }, async $ => {
-    const { context } = await $.session.usage()
+    const { context, rateLimits } = await $.session.usage()
     const percent = context.percent ?? null
     const stage = stageOf(percent)
     await update($, chakra, () => ({ stage, percent }))
+    await update($, limits, () => limitsOf(rateLimits))
+    const limitText = limitParts(limitsOf(rateLimits)).map(part => part.text).join(' · ')
     await update($, isBandHidden, () => false)
     const s = stageAt(stage)
     const ladder = STAGES.map((x, k) => `${k === stage ? '▶' : ' '} ${k * 20}–${k * 20 + 20} %  ${x.name}`).join('\n')
@@ -394,6 +449,7 @@ export const register: Register = (on, options) => {
       text: [
         `${s.kanji} · ${s.name}`,
         `Contexto usado: ${percent === null ? 'sin medir aún' : `${percent} %`} · Poder del jutsu: ${meter(s.power)} ${s.power} %`,
+        ...(limitText === '' ? [] : [`Límites: ${limitText}`]),
         s.tip,
         '',
         ladder,

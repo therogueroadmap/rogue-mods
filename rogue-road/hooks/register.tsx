@@ -6,6 +6,8 @@ import { makeColors } from './make-colors.js'
 import { BRAND, MARK_COLORS, MAX_MARKS, scene, zoneAt } from './scene'
 import type { Hex, Mode } from './scene'
 import { soundOf } from './sound'
+import { CONTEXT_ALERT, LIMIT_ALERT, alertOf, resetClock } from './usage-alerts'
+import type { Alert } from './usage-alerts'
 import { LANG_NAMES, TEXT, langFromArg, langOf } from './i18n'
 import type { Lang, Texts } from './i18n'
 
@@ -513,14 +515,14 @@ const tokensOf = (n: number): string => {
 }
 
 
-/** Hora local corta de un instante ISO, para el reinicio de un límite. */
+/**
+ * Reinicio de un límite, como rogue-context-bar: la hora local si es hoy y el
+ * día abreviado delante si es otro día (`(reinicia vie 20:00)`); '' sin dato.
+ */
 const resetOf = (iso: string | null): string => {
-  if (iso === null) {
-    return ''
-  }
-  const d = new Date(iso)
+  const clock = resetClock(iso, t.band.days)
 
-  return Number.isNaN(d.getTime()) ? '' : t.band.resets(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+  return clock === null ? '' : t.band.resets(clock)
 }
 
 /**
@@ -851,12 +853,20 @@ export const register: Register = (on, options) => {
           : estimate === null
             ? ''
             : ` · ~${tokensOf(estimate.tokens)}/${tokensOf(book.max)}`
+    // Cada parte lleva su color de alerta, como rogue-context-bar: solo los límites
+    // se tiñen (amarillo desde el 70 %, rojo desde el 90 %).
     const extras = [
-      book?.model ?? null,
-      ...(book?.limits ?? []).map(l => t.band.limit(t.band.limitNames[l.kind] ?? l.kind, l.percentUsed, resetOf(l.resetsAt))),
-      book?.threshold === null || book?.threshold === undefined ? null : t.band.autocompact(tokensOf(book.threshold)),
-      book?.usd === null || book?.usd === undefined ? null : t.band.cost(book.usd.toFixed(2)),
-    ].filter((x): x is string => x !== null)
+      book?.model ? { text: book.model, alert: undefined } : null,
+      ...(book?.limits ?? []).map(l => ({
+        text: t.band.limit(t.band.limitNames[l.kind] ?? l.kind, l.percentUsed, resetOf(l.resetsAt)),
+        alert: alertOf(l.percentUsed, LIMIT_ALERT),
+      })),
+      book?.threshold === null || book?.threshold === undefined ? null : { text: t.band.autocompact(tokensOf(book.threshold)), alert: undefined },
+      book?.usd === null || book?.usd === undefined ? null : { text: t.band.cost(book.usd.toFixed(2)), alert: undefined },
+    ].filter((x): x is { text: string; alert: Alert } => x !== null)
+    // El % del contexto: amarillo desde el 45 %, rojo desde el 60 %.
+    const shownValue = percent ?? estimate?.percent ?? null
+    const contextAlert = shownValue === null ? undefined : alertOf(shownValue, CONTEXT_ALERT)
     // La barra es de caracteres en todas las superficies, como /context. En el
     // escritorio y el móvil la letra es proporcional y █ ▒ ░ ocupan más que una
     // celda, así que la barra usa menos celdas y se recorta si aun así no entra.
@@ -874,8 +884,10 @@ export const register: Register = (on, options) => {
               <Text color={BRAND.orange}>{road.done}</Text>
               <Text bold>{road.rogue}</Text>
               <Text dimColor>{road.ahead} ▲ </Text>
-              <Text dimColor>
+              <Text key="context-percent" color={contextAlert} dimColor={contextAlert === undefined}>
                 {shownPercent}
+              </Text>
+              <Text dimColor>
                 {fill} · {now === 'explora' ? t.walking : t.waiting}
               </Text>
               {w !== 'despejado' && (
@@ -942,7 +954,18 @@ export const register: Register = (on, options) => {
             {free !== undefined && <Text dimColor>░ {free.name} {tokensOf(free.tokens)}</Text>}
           </Text>
         )}
-        {detailed && extras.length > 0 && <Text dimColor wrap="wrap">{extras.join(' · ')}</Text>}
+        {detailed && extras.length > 0 && (
+          <Text wrap="wrap">
+            {extras.map((part, i) => (
+              <Text key={`extra-${i}`}>
+                {i > 0 && <Text dimColor> · </Text>}
+                <Text color={part.alert} dimColor={part.alert === undefined}>
+                  {part.text}
+                </Text>
+              </Text>
+            ))}
+          </Text>
+        )}
       </Box>
     )
   })

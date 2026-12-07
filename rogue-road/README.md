@@ -38,7 +38,7 @@ What it adds:
 
 - **Three languages.** Spanish, English or French for the row, the logbook, the toasts, the badge and the requests to Claude; the commands stay in English.
 
-Version 1.0.1.
+Version 1.1.0.
 
 ### Install
 
@@ -65,12 +65,12 @@ The same row draws in the terminal and in the desktop app:
 ☀ Mediodía ━━•━━━•━━━━◇┄┄┄┄┄┄┄ ▲ 49 % · 154.6k/1M · esperándote · ☁ nublado · ⚇ 2      ☰  ♪  ▴  Ocultar
 ██████████████████▒▒▒▒░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 ■ System prompt 4.5k  ■ System tools 21.3k  ■ Memory files 8.3k  ■ Messages 105.5k  ▒ Autocompact buffer 33k  ░ Free space 812.4k
-Opus 5.5 · límite 5 h 23 % (reinicia 18:00) · límite 7 días 41 % · autocompacta a 967k · ≈ US$ 3.20 (estimado)
+Opus 5.5 · límite 5 h 23 % (reinicia 18:00) · límite 7 días 41 % (reinicia vie 20:00) · autocompacta a 967k · ≈ US$ 3.20 (estimado)
 ```
 
 The bar fills the whole width of the row. Before the first model response of the window (a fresh session, or right after compacting) the context has no measured figure yet, so the row (and the status line, while the row is hidden) shows the local estimate of the breakdown with a `~`, as in `~4 % · ~43k/1M`, and the explorer walks the mini road by it; from the first response on it shows the measured figure. The day's phase follows the measured figure only.
 
-The bar and the legend are `/context`'s breakdown, each category in the colour `/context` gives it, estimated locally after each model response (no extra requests). The cost is an estimate, not the bill. `▴` / `▾` shows or hides everything below the first line, `☰` opens the logbook, `♪` turns the sound on or off and `Ocultar` hides the row.
+The bar and the legend are `/context`'s breakdown, each category in the colour `/context` gives it, estimated locally after each model response (no extra requests). As in rogue-context-bar, each usage limit shows when it resets, with the weekday in front when that is not today, and turns yellow from 70 % and red from 90 %; the context % turns yellow from 45 % and red from 60 %. The cost is an estimate, not the bill. `▴` / `▾` shows or hides everything below the first line, `☰` opens the logbook, `♪` turns the sound on or off and `Ocultar` hides the row.
 
 ### Behaviour in the terminal (CLI)
 
@@ -86,7 +86,7 @@ The terminal draws no backdrop or colors, so the mod there is the row above the 
 
 ### Status
 
-Stable (1.0.1).
+Stable (1.1.0).
 
 ## Español
 
